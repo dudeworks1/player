@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Мульти-медиаплеер с Fade In / Fade Out</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Multi Media Player (Video + Audio)</title>
   <style>
     body {
       margin: 0;
@@ -56,6 +57,15 @@
       padding: 4px;
       text-align: center;
       font-size: 14px;
+    }
+    .lang-switch {
+      margin-left: auto;
+      background: #333;
+      border: 1px solid #444;
+      font-weight: bold;
+    }
+    .lang-switch:hover {
+      background: #444;
     }
     .grid {
       flex: 1;
@@ -119,28 +129,77 @@
 
   <div class="toolbar">
     <label>
-      Выбрать видео / музыку
+      <span id="lblSelect">Select Video / Audio</span>
       <input type="file" id="fileInput" accept="video/*,audio/*" multiple>
     </label>
-    <button onclick="controlAll('play')">Запустить все</button>
-    <button onclick="controlAll('pause')">Пауза для всех</button>
-    <button onclick="toggleMuteAll()">Вкл / Выкл звук у всех</button>
+    <button id="btnPlayAll" onclick="controlAll('play')">Play All</button>
+    <button id="btnPauseAll" onclick="controlAll('pause')">Pause All</button>
+    <button id="btnMuteAll" onclick="toggleMuteAll()">Mute / Unmute All</button>
     <div class="duration-box">
-      <span>Длительность перехода (сек):</span>
+      <span id="lblFade">Fade duration (sec):</span>
       <input type="number" id="fadeDuration" value="3" min="0.5" max="30" step="0.5">
     </div>
+    <button class="lang-switch" id="btnLang" onclick="toggleLanguage()">RU</button>
   </div>
 
   <div class="grid" id="grid"></div>
 
   <script>
+    const translations = {
+      en: {
+        pageTitle: 'Multi Media Player (Video + Audio)',
+        selectFiles: 'Select Video / Audio',
+        playAll: 'Play All',
+        pauseAll: 'Pause All',
+        muteAll: 'Mute / Unmute All',
+        fadeLabel: 'Fade duration (sec):',
+        fadeIn: 'Fade In',
+        fadeOut: 'Fade Out',
+        switchBtn: 'RU'
+      },
+      ru: {
+        pageTitle: 'Мульти-медиаплеер (Видео + Аудио)',
+        selectFiles: 'Выбрать видео / музыку',
+        playAll: 'Запустить все',
+        pauseAll: 'Пауза для всех',
+        muteAll: 'Вкл / Выкл звук у всех',
+        fadeLabel: 'Длительность перехода (сек):',
+        fadeIn: 'Осветление (Fade In)',
+        fadeOut: 'Затухание (Fade Out)',
+        switchBtn: 'EN'
+      }
+    };
+
+    let currentLang = localStorage.getItem('playerLang') || 'en';
     const fileInput = document.getElementById('fileInput');
     const grid = document.getElementById('grid');
     let isMuted = false;
 
+    function applyLanguage() {
+      const t = translations[currentLang];
+      document.documentElement.lang = currentLang;
+      document.title = t.pageTitle;
+      document.getElementById('lblSelect').textContent = t.selectFiles;
+      document.getElementById('btnPlayAll').textContent = t.playAll;
+      document.getElementById('btnPauseAll').textContent = t.pauseAll;
+      document.getElementById('btnMuteAll').textContent = t.muteAll;
+      document.getElementById('lblFade').textContent = t.fadeLabel;
+      document.getElementById('btnLang').textContent = t.switchBtn;
+
+      document.querySelectorAll('.btn-in').forEach(btn => btn.textContent = t.fadeIn);
+      document.querySelectorAll('.btn-out').forEach(btn => btn.textContent = t.fadeOut);
+    }
+
+    function toggleLanguage() {
+      currentLang = currentLang === 'en' ? 'ru' : 'en';
+      localStorage.setItem('playerLang', currentLang);
+      applyLanguage();
+    }
+
     fileInput.addEventListener('change', (e) => {
       grid.innerHTML = '';
       isMuted = false;
+      const t = translations[currentLang];
 
       for (const file of e.target.files) {
         const card = document.createElement('div');
@@ -163,12 +222,12 @@
 
         const btnIn = document.createElement('button');
         btnIn.className = 'btn-in';
-        btnIn.textContent = 'Осветление (Fade In)';
+        btnIn.textContent = t.fadeIn;
         btnIn.onclick = () => fadeMedia(media, 'in');
 
         const btnOut = document.createElement('button');
         btnOut.className = 'btn-out';
-        btnOut.textContent = 'Затухание (Fade Out)';
+        btnOut.textContent = t.fadeOut;
         btnOut.onclick = () => fadeMedia(media, 'out');
 
         btnRow.appendChild(btnIn);
@@ -240,6 +299,8 @@
       isMuted = !isMuted;
       document.querySelectorAll('video, audio').forEach(m => m.muted = isMuted);
     }
+
+    applyLanguage();
   </script>
 
 </body>
