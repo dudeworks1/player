@@ -239,14 +239,12 @@
     });
 
     function fadeMedia(media, direction) {
-      if (media._fadeTimer) {
-        clearInterval(media._fadeTimer);
+      if (media._fadeAnim) {
+        cancelAnimationFrame(media._fadeAnim);
       }
 
-      const durationSec = parseFloat(document.getElementById('fadeDuration').value) || 3;
-      const stepMs = 50;
-      const totalSteps = Math.max(1, Math.round((durationSec * 1000) / stepMs));
-      let currentStep = 0;
+      const durationMs = (parseFloat(document.getElementById('fadeDuration').value) || 3) * 1000;
+      const startTime = performance.now();
 
       if (direction === 'in') {
         const targetVol = parseFloat(media.dataset.targetVolume) || 1;
@@ -255,39 +253,54 @@
           media.play();
         }
         const startVol = media.volume;
-        const delta = (targetVol - startVol) / totalSteps;
 
-        media._fadeTimer = setInterval(() => {
-          currentStep++;
-          media.volume = Math.min(targetVol, Math.max(0, startVol + delta * currentStep));
-          if (currentStep >= totalSteps) {
+        function stepIn(now) {
+          const progress = Math.min(1, (now - startTime) / durationMs);
+          // Плавная кривая с мягким стартом и выходом
+          const eased = progress * progress * (3 - 2 * progress);
+          const nextVol = startVol + (targetVol - startVol) * eased;
+          media.volume = Math.min(targetVol, Math.max(0, nextVol));
+
+          if (progress < 1) {
+            media._fadeAnim = requestAnimationFrame(stepIn);
+          } else {
             media.volume = targetVol;
-            clearInterval(media._fadeTimer);
+            media._fadeAnim = null;
           }
-        }, stepMs);
+        }
+        media._fadeAnim = requestAnimationFrame(stepIn);
+
       } else {
         if (media.paused) return;
         if (media.volume > 0.05) {
           media.dataset.targetVolume = media.volume;
         }
         const startVol = media.volume;
-        const delta = startVol / totalSteps;
 
-        media._fadeTimer = setInterval(() => {
-          currentStep++;
-          media.volume = Math.max(0, startVol - delta * currentStep);
-          if (currentStep >= totalSteps) {
+        function stepOut(now) {
+          const progress = Math.min(1, (now - startTime) / durationMs);
+          // Квадратичное затухание для естественного спада на слух
+          const remaining = Math.pow(1 - progress, 2);
+          media.volume = Math.max(0, startVol * remaining);
+
+          if (progress < 1) {
+            media._fadeAnim = requestAnimationFrame(stepOut);
+          } else {
             media.volume = 0;
             media.pause();
-            clearInterval(media._fadeTimer);
+            media._fadeAnim = null;
           }
-        }, stepMs);
+        }
+        media._fadeAnim = requestAnimationFrame(stepOut);
       }
     }
 
     function controlAll(action) {
       document.querySelectorAll('video, audio').forEach(m => {
-        if (m._fadeTimer) clearInterval(m._fadeTimer);
+        if (m._fadeAnim) {
+          cancelAnimationFrame(m._fadeAnim);
+          m._fadeAnim = null;
+        }
         if (action === 'play' && m.volume === 0) {
           m.volume = parseFloat(m.dataset.targetVolume) || 1;
         }
