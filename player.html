@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Мульти-медиаплеер с Fade In / Fade Out</title>
+  <style>
+    body {
+      margin: 0;
+      background: #121212;
+      color: #fff;
+      font-family: sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    .toolbar {
+      padding: 12px 16px;
+      background: #1e1e1e;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      border-bottom: 1px solid #333;
+    }
+    button, label {
+      background: #2d6cdf;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    button:hover, label:hover {
+      background: #1f56bd;
+    }
+    input[type="file"] {
+      display: none;
+    }
+    .duration-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      color: #ccc;
+      background: #2a2a2a;
+      padding: 6px 12px;
+      border-radius: 6px;
+    }
+    .duration-box input {
+      width: 48px;
+      background: #121212;
+      color: #fff;
+      border: 1px solid #444;
+      border-radius: 4px;
+      padding: 4px;
+      text-align: center;
+      font-size: 14px;
+    }
+    .grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 12px;
+      padding: 12px;
+      overflow-y: auto;
+      align-content: start;
+    }
+    .card {
+      background: #1c1c1c;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .title {
+      font-size: 13px;
+      color: #ccc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    video {
+      width: 100%;
+      max-height: 260px;
+      background: #000;
+      border-radius: 6px;
+      object-fit: contain;
+    }
+    audio {
+      width: 100%;
+    }
+    .card-controls {
+      display: flex;
+      gap: 8px;
+    }
+    .card-controls button {
+      flex: 1;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    .btn-in {
+      background: #2e7d32;
+    }
+    .btn-in:hover {
+      background: #236327;
+    }
+    .btn-out {
+      background: #b85d19;
+    }
+    .btn-out:hover {
+      background: #944911;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <label>
+      Выбрать видео / музыку
+      <input type="file" id="fileInput" accept="video/*,audio/*" multiple>
+    </label>
+    <button onclick="controlAll('play')">Запустить все</button>
+    <button onclick="controlAll('pause')">Пауза для всех</button>
+    <button onclick="toggleMuteAll()">Вкл / Выкл звук у всех</button>
+    <div class="duration-box">
+      <span>Длительность перехода (сек):</span>
+      <input type="number" id="fadeDuration" value="3" min="0.5" max="30" step="0.5">
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const grid = document.getElementById('grid');
+    let isMuted = false;
+
+    fileInput.addEventListener('change', (e) => {
+      grid.innerHTML = '';
+      isMuted = false;
+
+      for (const file of e.target.files) {
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const title = document.createElement('div');
+        title.className = 'title';
+        title.textContent = file.name;
+        card.appendChild(title);
+
+        const isAudio = file.type.startsWith('audio/');
+        const media = document.createElement(isAudio ? 'audio' : 'video');
+        media.src = URL.createObjectURL(file);
+        media.controls = true;
+        media.dataset.targetVolume = '1';
+        card.appendChild(media);
+
+        const btnRow = document.createElement('div');
+        btnRow.className = 'card-controls';
+
+        const btnIn = document.createElement('button');
+        btnIn.className = 'btn-in';
+        btnIn.textContent = 'Осветление (Fade In)';
+        btnIn.onclick = () => fadeMedia(media, 'in');
+
+        const btnOut = document.createElement('button');
+        btnOut.className = 'btn-out';
+        btnOut.textContent = 'Затухание (Fade Out)';
+        btnOut.onclick = () => fadeMedia(media, 'out');
+
+        btnRow.appendChild(btnIn);
+        btnRow.appendChild(btnOut);
+        card.appendChild(btnRow);
+
+        grid.appendChild(card);
+      }
+    });
+
+    function fadeMedia(media, direction) {
+      if (media._fadeTimer) {
+        clearInterval(media._fadeTimer);
+      }
+
+      const durationSec = parseFloat(document.getElementById('fadeDuration').value) || 3;
+      const stepMs = 50;
+      const totalSteps = Math.max(1, Math.round((durationSec * 1000) / stepMs));
+      let currentStep = 0;
+
+      if (direction === 'in') {
+        const targetVol = parseFloat(media.dataset.targetVolume) || 1;
+        if (media.paused) {
+          media.volume = 0;
+          media.play();
+        }
+        const startVol = media.volume;
+        const delta = (targetVol - startVol) / totalSteps;
+
+        media._fadeTimer = setInterval(() => {
+          currentStep++;
+          media.volume = Math.min(targetVol, Math.max(0, startVol + delta * currentStep));
+          if (currentStep >= totalSteps) {
+            media.volume = targetVol;
+            clearInterval(media._fadeTimer);
+          }
+        }, stepMs);
+      } else {
+        if (media.paused) return;
+        if (media.volume > 0.05) {
+          media.dataset.targetVolume = media.volume;
+        }
+        const startVol = media.volume;
+        const delta = startVol / totalSteps;
+
+        media._fadeTimer = setInterval(() => {
+          currentStep++;
+          media.volume = Math.max(0, startVol - delta * currentStep);
+          if (currentStep >= totalSteps) {
+            media.volume = 0;
+            media.pause();
+            clearInterval(media._fadeTimer);
+          }
+        }, stepMs);
+      }
+    }
+
+    function controlAll(action) {
+      document.querySelectorAll('video, audio').forEach(m => {
+        if (m._fadeTimer) clearInterval(m._fadeTimer);
+        if (action === 'play' && m.volume === 0) {
+          m.volume = parseFloat(m.dataset.targetVolume) || 1;
+        }
+        m[action]();
+      });
+    }
+
+    function toggleMuteAll() {
+      isMuted = !isMuted;
+      document.querySelectorAll('video, audio').forEach(m => m.muted = isMuted);
+    }
+  </script>
+
+</body>
+</html>
